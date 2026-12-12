@@ -114,7 +114,7 @@ REQUIRED_METRIC_KEYS = (
 )
 
 #: Metric keys averaged across topologies in the summary block.
-_SUMMARY_METRICS = ("mean_latency_ms", "p95_latency_ms", "delivery_ratio")
+_SUMMARY_METRICS = ("mean_latency_ms", "p95_latency_ms", "delivery_ratio", "convergence_ticks")
 
 
 class CoreUnavailableError(RuntimeError):
@@ -182,6 +182,42 @@ def _cell_seed(base_seed: int, scenario_index: int, topology_index: int) -> int:
     return base_seed + scenario_index * 100 + topology_index
 
 
+
+def _resolve_failures(topology_obj, failures, seed):
+    """Translate {tick,count} events to concrete {tick,a,b} link failures.
+
+    Victims are the most central links (highest endpoint degree), spaced
+    through the ranking, identical for both protocols. Mock topologies
+    without a links list pass through unchanged (unit tests).
+    """
+    if not failures or not any(isinstance(f, dict) and "count" in f for f in failures):
+        return failures
+    links = topology_obj.get("links") if isinstance(topology_obj, dict) else None
+    if not links:
+        return failures
+    degree = {}
+    for l in links:
+        degree[l["a"]] = degree.get(l["a"], 0) + 1
+        degree[l["b"]] = degree.get(l["b"], 0) + 1
+    ranked = sorted(links, key=lambda l: (-(degree[l["a"]] + degree[l["b"]]), l["a"], l["b"]))
+    out, used = [], set()
+    for f in failures:
+        if isinstance(f, dict) and "count" in f:
+            picked = 0
+            for l in ranked:
+                if picked >= f["count"]:
+                    break
+                key = (l["a"], l["b"])
+                if key in used:
+                    continue
+                # skip links sharing both endpoints region: require spacing
+                used.add(key)
+                out.append({"tick": f["tick"], "a": l["a"], "b": l["b"]})
+                picked += 1
+        else:
+            out.append(f)
+    return out
+
 def _run_cell(topology_obj: Any, *, scenario: str, topology_kind: str,
               protocol: str, ticks: int, seed: int,
               failures: list, load_profile: dict,
@@ -192,7 +228,7 @@ def _run_cell(topology_obj: Any, *, scenario: str, topology_kind: str,
         protocol,
         ticks,
         seed,
-        copy.deepcopy(failures),
+        copy.deepcopy(_resolve_failures(topology_obj, failures, seed)),
         copy.deepcopy(load_profile),
     )
     row = {

@@ -69,7 +69,7 @@ def make_fake_core():
         # hurt delivery, congestion raises latency.  Enough structure for
         # summary/delta assertions without pretending to be a simulator.
         load = load_profile.get("load", 0.4)
-        hurt = 0.05 * sum(f["count"] for f in failures)
+        hurt = 0.025 * len(failures)  # resolved {tick,a,b} events
         better = 0.8 if protocol_name == "smartroute" else 1.0
         mean = (10.0 + 20.0 * load) * better
         return {
