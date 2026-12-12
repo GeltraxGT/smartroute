@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SmartRoute — latency-aware routing simulation</title>
+<meta name="description" content="Interactive simulation of SmartRoute, a latency-aware routing protocol, versus a static baseline.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="smartroute.css">
+</head>
+<body>
+<header class="site-header">
+  <div>
+    <p class="eyebrow">SmartRoute</p>
+    <h1>Watch routing react to failure</h1>
+    <p class="honest-label">Simulation — not a real network stack</p>
+  </div>
+  <p class="lede">Packets flow from source to destination along the current best path.
+  Link colour shows congestion cost. Kill a link and watch the protocol reroute —
+  then compare against a static baseline that only recomputes every 30 ticks.</p>
+</header>
+
+<main>
+  <section class="controls" aria-label="Simulation controls">
+    <div class="control-group" role="group" aria-label="Protocol">
+      <button type="button" id="btn-smart" aria-pressed="true">SmartRoute</button>
+      <button type="button" id="btn-static" aria-pressed="false">Static baseline</button>
+    </div>
+    <button type="button" id="btn-kill" class="danger">Kill busiest link</button>
+    <button type="button" id="btn-reset">Reset</button>
+    <button type="button" id="btn-pause" aria-pressed="false">Pause</button>
+    <p class="hint">Click any link on the map to kill it. Keyboard: <kbd>K</kbd> kill busiest,
+    <kbd>R</kbd> reset, <kbd>S</kbd> switch protocol, <kbd>Space</kbd> pause (when map focused).</p>
+  </section>
+
+  <section class="stage-wrap">
+    <div id="loading" class="loading" role="status">Loading simulation…</div>
+    <canvas id="map" width="960" height="560" tabindex="0" role="img"
+      aria-label="Animated network map. Packets flow from the source node to the destination node along the highlighted path. Press K to kill the busiest link."></canvas>
+    <div class="legend" aria-label="Link colour legend">
+      <span><i class="swatch low"></i>low cost</span>
+      <span><i class="swatch mid"></i>congested</span>
+      <span><i class="swatch high"></i>severe</span>
+      <span><i class="swatch down"></i>down</span>
+      <span><i class="swatch path"></i>current path</span>
+    </div>
+  </section>
+
+  <section class="stats" aria-label="Simulation statistics" aria-live="polite">
+    <div class="stat"><span class="stat-label">Protocol</span><strong id="stat-protocol">SmartRoute</strong></div>
+    <div class="stat"><span class="stat-label">Tick</span><strong id="stat-tick">0</strong></div>
+    <div class="stat"><span class="stat-label">Current path</span><strong id="stat-path">—</strong></div>
+    <div class="stat"><span class="stat-label">Convergence</span><strong id="stat-convergence">no failure yet</strong></div>
+    <div class="stat"><span class="stat-label">Delivery</span><strong id="stat-delivery">—</strong></div>
+    <div class="stat"><span class="stat-label">Mean latency</span><strong id="stat-latency">—</strong></div>
+    <div class="stat"><span class="stat-label">Delivered / sent</span><strong id="stat-counts">0 / 0</strong></div>
+    <div class="stat"><span class="stat-label">Dropped</span><strong id="stat-dropped">0</strong></div>
+    <div class="stat"><span class="stat-label">Route changes</span><strong id="stat-routes">0</strong></div>
+    <div class="stat"><span class="stat-label">Links down</span><strong id="stat-down">0</strong></div>
+  </section>
+
+  <section class="explainer">
+    <h2>How it works</h2>
+    <p>Every directed link carries EWMA estimates of latency, queue delay, loss and jitter
+    (alpha&nbsp;=&nbsp;0.3). SmartRoute scores each link as
+    <code>cost = latency + 2*queue + 400*loss + 0.5*jitter</code> and runs Dijkstra over those
+    scores, re-probing every 2 ticks. The static baseline runs Dijkstra over base latency only
+    and recomputes every 30 ticks, so after a failure its packets keep heading into the dead
+    link and drop until the next recompute. Down links cost infinity; packets carry a visited
+    set and TTL&nbsp;=&nbsp;64, so loops are dropped and counted rather than circulating forever.</p>
+    <p>Convergence is measured from the failure tick until delivery over the trailing 10 ticks
+    reaches at least 95% on a valid path. This page is a seeded, in-browser simulation of that
+    design — it sends no real traffic.</p>
+  </section>
+</main>
+
+<footer>
+  <p>SmartRoute — simulation only. Seeded topology, deterministic given the seed.</p>
+</footer>
+
+<script src="smartroute.js"></script>
+</body>
+</html>
